@@ -112,7 +112,7 @@ Two AI Processing Modes
 Multiple Ways to Use
 - Right-click any image on the web and select "Remove Background"
 - Upload images directly from your computer
-- Process images one after another without refreshing
+- NEW - Batch Mode: drop up to 25 images at once and remove every background in one go, then download all results as a single zip
 
 Professional Refinement Tools
 - Feather: Soften edges for natural blending
@@ -145,20 +145,33 @@ HOW IT WORKS
 
 TECHNICAL DETAILS
 
-- Uses RMBG-1.4, a state-of-the-art background removal AI model
 - Supports images up to 25 megapixels
 
 REQUIREMENTS
 
 - Chrome version 116 or later
-- Approximately 200MB of memory during processing
-- First use downloads the AI model (approximately 45MB)
 
 SUPPORT
 
-For bug reports, feature requests, or questions, please visit our GitHub repository or contact us through the support page.
+- AlphaDrop is free.
 
-AlphaDrop is free. We believe powerful image editing tools should be accessible to everyone without compromising privacy.
+CONTACT
+
+- alphadrop86@gmail.com
+```
+
+### What's New (release notes for version 1.1.0)
+```
+New: Batch Mode!
+
+- Process up to 25 images at once in a dedicated full-page view
+- Drag & drop or select multiple images, pick a mode, and remove every background in one go
+- Live progress with per-image status - you can safely close the tab while processing continues
+- Results are saved automatically; interrupted batches can be resumed
+- Download all results at once as a single .zip
+- Crop and enlarge any staged image before processing
+
+Everything still runs 100% locally in your browser - your images never leave your device.
 ```
 
 ### Category

@@ -19,6 +19,8 @@ const INCLUDE = [
   'ort-wasm-simd-threaded.jsep.wasm',
   'ort-wasm-simd-threaded.jsep.mjs',
   'popup',
+  'batch',
+  'shared',
   'icons',
 ];
 
@@ -28,17 +30,23 @@ if (fs.existsSync(DIST_DIR)) {
 }
 fs.mkdirSync(DIST_DIR);
 
+// Files that exist locally but must not ship in the store package
+const EXCLUDE = new Set([
+  'popup/popup.bundle.js', // stale artifact — popup.html loads popup.js directly
+]);
+
 // Copy files
-function copyRecursive(src, dest) {
+function copyRecursive(src, dest, rel = '') {
   const stat = fs.statSync(src);
 
   if (stat.isDirectory()) {
     fs.mkdirSync(dest, { recursive: true });
     const files = fs.readdirSync(src);
     for (const file of files) {
-      copyRecursive(path.join(src, file), path.join(dest, file));
+      copyRecursive(path.join(src, file), path.join(dest, file), path.join(rel, file));
     }
   } else {
+    if (EXCLUDE.has(path.normalize(rel))) return;
     fs.copyFileSync(src, dest);
   }
 }
@@ -51,7 +59,7 @@ for (const item of INCLUDE) {
   const dest = path.join(__dirname, DIST_DIR, item);
 
   if (fs.existsSync(src)) {
-    copyRecursive(src, dest);
+    copyRecursive(src, dest, item);
     console.log(`  ✓ ${item}`);
   } else {
     console.log(`  ✗ ${item} (not found)`);

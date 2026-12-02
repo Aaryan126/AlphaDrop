@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AlphaDrop — Batch Mode</title>
+    <link rel="stylesheet" href="batch.css" />
+  </head>
+  <body>
+    <div class="page">
+      <!-- Header -->
+      <header class="header">
+        <div class="logo">
+          <img src="../icons/icon48.png" alt="AlphaDrop" class="logo-icon" />
+          <span>AlphaDrop</span>
+        </div>
+        <!-- Result actions (run view only) -->
+        <div id="header-actions" class="header-actions hidden">
+          <button id="download-all-btn" class="header-btn-primary hidden" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="download-all-label">Download all (.zip)</span>
+          </button>
+          <button id="new-batch-btn" class="header-btn-secondary" type="button">New Batch</button>
+        </div>
+      </header>
+
+      <!-- Error banner -->
+      <div id="error-banner" class="error-banner hidden"></div>
+
+      <!-- ============ Setup view ============ -->
+      <main id="setup-view" class="view">
+        <div class="view-header">
+          <h1>Remove backgrounds in bulk</h1>
+          <p class="subtitle">
+            Drop up to <strong id="max-count">25</strong> images — everything is processed
+            privately on your device.
+          </p>
+        </div>
+
+        <!-- Drop zone -->
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Add images">
+          <div class="drop-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <p class="drop-title">Drag &amp; drop images here</p>
+          <div class="drop-divider"><span>or</span></div>
+          <button id="select-btn" class="select-btn" type="button">Select Images</button>
+          <input type="file" id="file-input" accept="image/*" multiple hidden />
+        </div>
+
+        <!-- Staged thumbnails -->
+        <div id="staged-section" class="staged-section hidden">
+          <div class="staged-header">
+            <span class="staged-count"><span id="staged-count">0</span> images ready</span>
+            <button id="clear-staged" class="reset-link" type="button">Clear all</button>
+          </div>
+          <div id="staged-grid" class="staged-grid"></div>
+        </div>
+
+        <!-- Controls -->
+        <div id="setup-controls" class="setup-controls hidden">
+          <div class="method-pills" role="radiogroup" aria-label="Removal method">
+            <button class="method-pill active" data-method="matting" type="button">
+              <span class="alpha-symbol">α</span>
+              <span class="pill-label">Alpha</span>
+              <span class="pill-info" data-tooltip="Soft edges - Preserves fine details like hair, fur, and transparency">
+                <img src="../icons/info.svg" alt="info" />
+              </span>
+            </button>
+            <button class="method-pill" data-method="segmentation" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7"/>
+                <rect x="14" y="3" width="7" height="7"/>
+                <rect x="14" y="14" width="7" height="7"/>
+                <rect x="3" y="14" width="7" height="7"/>
+              </svg>
+              <span class="pill-label">Object</span>
+              <span class="pill-info pill-info-left" data-tooltip="Hard edges - Clean cutouts for products and solid objects">
+                <img src="../icons/info.svg" alt="info" />
+              </span>
+            </button>
+          </div>
+          <button id="start-btn" class="primary-btn" type="button" disabled>
+            Remove Backgrounds
+          </button>
+        </div>
+      </main>
+
+      <!-- ============ Run / results view ============ -->
+      <main id="run-view" class="view hidden">
+        <!-- Interrupted banner -->
+        <div id="resume-banner" class="resume-banner hidden">
+          <div class="resume-text">
+            <strong>Batch interrupted</strong>
+            <span id="resume-detail">Some images weren't processed.</span>
+          </div>
+          <button id="resume-btn" class="resume-btn" type="button">Resume</button>
+        </div>
+
+        <!-- Progress card -->
+        <div class="progress-card">
+          <div class="progress-header">
+            <span class="progress-count"><span id="done-count">0</span> of <span id="total-count">0</span> processed</span>
+            <button id="cancel-btn" class="reset-link hidden" type="button">Cancel</button>
+          </div>
+          <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="current-label" class="current-label"></p>
+        </div>
+
+        <!-- Queue list -->
+        <div id="queue-list" class="queue-list"></div>
+      </main>
+    </div>
+
+    <!-- Image Lightbox -->
+    <div id="lightbox" class="lightbox">
+      <div id="lightbox-content" class="lightbox-content">
+        <button id="lightbox-close" class="lightbox-close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+        <img id="lightbox-image" alt="Enlarged view" />
+        <span id="lightbox-label" class="lightbox-label"></span>
+      </div>
+    </div>
+
+    <!-- Crop Modal -->
+    <div id="crop-modal" class="crop-modal">
+      <div class="crop-container">
+        <div class="crop-header">
+          <span class="crop-title">Crop Image</span>
+          <button id="crop-cancel" class="crop-header-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div class="crop-workspace">
+          <div id="crop-image-container" class="crop-image-container">
+            <img id="crop-image" alt="Crop preview" />
+            <div id="crop-selection" class="crop-selection">
+              <div class="crop-handle" data-handle="nw"></div>
+              <div class="crop-handle" data-handle="n"></div>
+              <div class="crop-handle" data-handle="ne"></div>
+              <div class="crop-handle" data-handle="w"></div>
+              <div class="crop-handle" data-handle="e"></div>
+              <div class="crop-handle" data-handle="sw"></div>
+              <div class="crop-handle" data-handle="s"></div>
+              <div class="crop-handle" data-handle="se"></div>
+            </div>
+          </div>
+        </div>
+        <div class="crop-footer">
+          <button id="crop-reset" class="crop-btn-secondary">Reset</button>
+          <button id="crop-apply" class="crop-btn-primary">Apply Crop</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="batch.bundle.js"></script>
+  </body>
+</html>

@@ -12,6 +12,7 @@ AI-powered background removal that runs entirely in your browser. Fast, private,
   - **Object** - Hard edges, clean cutouts for products and solid objects
 - **Right-Click Integration** - Remove background from any image on the web
 - **Upload from Desktop** - Or upload images directly from your computer
+- **Batch Mode** - Process up to 25 images at once in a dedicated tab, download all results as a zip
 - **Refinement Tools** - Feather, edge adjust, smooth, and manual eraser
 - **Crop & Download** - Crop results and download as transparent PNG
 

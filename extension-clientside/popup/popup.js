@@ -21,6 +21,8 @@ const elements = {
   methodPills: document.querySelectorAll(".method-pill"),
   processBtn: document.getElementById("process-btn"),
   downloadBtn: document.getElementById("download-btn"),
+  batchBtn: document.getElementById("batch-btn"),
+  batchLink: document.getElementById("batch-link"),
   downloadBtnRefine: document.getElementById("download-btn-refine"),
   refineBtn: document.getElementById("refine-btn"),
   eraserBtn: document.getElementById("eraser-btn"),
@@ -661,6 +663,19 @@ function setupEventListeners() {
   elements.uploadBtn.addEventListener("click", () => elements.fileInput.click());
   elements.uploadNewBtn.addEventListener("click", () => elements.fileInput.click());
   elements.fileInput.addEventListener("change", handleFileUpload);
+
+  // Batch Mode (opens the dedicated full-tab page)
+  elements.batchBtn.addEventListener("click", openBatchMode);
+  elements.batchLink.addEventListener("click", openBatchMode);
+}
+
+/**
+ * Open the batch processing page in a full tab.
+ * A tab (unlike the popup) survives the user clicking elsewhere.
+ */
+function openBatchMode() {
+  chrome.tabs.create({ url: chrome.runtime.getURL("batch/batch.html") });
+  window.close();
 }
 
 // Local status - always connected since it runs locally

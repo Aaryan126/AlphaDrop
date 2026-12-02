@@ -62,4 +62,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     })();
     return true;
   }
+
+  if (msg.type === "ENSURE_OFFSCREEN") {
+    // Used by the batch page before talking to the queue.
+    ensureOffscreen()
+      .then(() => sendResponse({ success: true }))
+      .catch(e => sendResponse({ success: false, error: e.message }));
+    return true;
+  }
+
+  // Storage relay for the offscreen document — chrome.storage is not
+  // available there (only chrome.runtime is), so offscreen code asks us.
+  if (msg.type === "STORAGE_GET") {
+    chrome.storage.local.get(msg.key, (res) => sendResponse({ value: res?.[msg.key] }));
+    return true;
+  }
+
+  if (msg.type === "STORAGE_SET") {
+    chrome.storage.local.set({ [msg.key]: msg.value }, () => sendResponse({ success: true }));
+    return true;
+  }
 });

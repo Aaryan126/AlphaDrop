@@ -1,4 +1,6 @@
 import { AutoModel, AutoProcessor, env, RawImage } from "@huggingface/transformers";
+import { BatchQueue } from "./lib/batch-queue.js";
+import { getStorageValue, setStorageValue } from "./lib/offscreen-storage.js";
 
 // Configure Transformers.js for Chrome extension compatibility
 env.allowLocalModels = false;
@@ -902,7 +904,7 @@ function refineMask(rawMask, maskWidth, maskHeight, rgbData, imageWidth, imageHe
   return finalMask;
 }
 
-async function removeBackground(imageDataUrl, sendProgress, method = 'matting') {
+export async function removeBackground(imageDataUrl, sendProgress, method = 'matting') {
   await loadModel(sendProgress);
 
   sendProgress("Processing image", 0);
@@ -1023,8 +1025,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then(async (result) => {
         // Save result to storage for recovery if popup closed during processing
         try {
-          const stored = await chrome.storage.local.get("processingState");
-          const processingState = stored?.processingState;
+          // chrome.storage is unavailable in offscreen documents — relay
+          // through the service worker (lib/offscreen-storage.js).
+          const processingState = await getStorageValue("processingState");
 
           // Only save if there's a valid processing state that's still in "processing" status
           // This prevents overwriting if user started a new image or cleared state
@@ -1032,13 +1035,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               processingState.status === "processing" &&
               processingState.originalImage) {
             const resultBase64 = result.replace(/^data:image\/png;base64,/, "");
-            await chrome.storage.local.set({
-              processingState: {
-                ...processingState,
-                resultBase64: resultBase64,
-                status: "completed",
-                completedAt: Date.now()
-              }
+            await setStorageValue("processingState", {
+              ...processingState,
+              resultBase64: resultBase64,
+              status: "completed",
+              completedAt: Date.now()
             });
             console.log("AlphaDrop: Result saved to storage for recovery");
           }
@@ -1054,3 +1055,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 });
+
+// Batch processing queue — sequential, survives popup/tab closes.
+new BatchQueue({ removeBackground });
+

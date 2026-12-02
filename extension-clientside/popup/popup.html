@@ -14,7 +14,16 @@
           <img src="../icons/icon48.png" alt="AlphaDrop" class="logo-icon" />
           <span>AlphaDrop</span>
         </div>
-        <div id="status-dot" class="status-dot" title="Checking API..."></div>
+        <div class="header-right">
+          <!-- Batch Mode entry (header) -->
+          <button id="batch-link" class="batch-link">
+            Multiple images
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+            </svg>
+          </button>
+          <div id="status-dot" class="status-dot" title="Checking API..."></div>
+        </div>
       </header>
 
       <!-- Empty State -->
@@ -31,14 +40,25 @@
         <div class="upload-divider">
           <span>or</span>
         </div>
-        <button id="upload-btn" class="upload-btn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-          Upload Image
-        </button>
+        <div class="upload-actions">
+          <button id="upload-btn" class="upload-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Upload Image
+          </button>
+          <button id="batch-btn" class="upload-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"/>
+              <rect x="14" y="3" width="7" height="7"/>
+              <rect x="14" y="14" width="7" height="7"/>
+              <rect x="3" y="14" width="7" height="7"/>
+            </svg>
+            Upload Many Images
+          </button>
+        </div>
         <input type="file" id="file-input" accept="image/*" hidden />
       </div>
 

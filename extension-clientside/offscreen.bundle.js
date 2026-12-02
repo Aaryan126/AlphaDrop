@@ -48816,6 +48816,233 @@ ${fake_token_around_image}${global_img_token}` + image_token.repeat(image_seq_le
   var __webpack_exports__zeros = __webpack_exports__.zeros;
   var __webpack_exports__zeros_like = __webpack_exports__.zeros_like;
 
+  // lib/batch-idb.js
+  var DB_NAME = "alphadrop-batch";
+  var DB_VERSION = 1;
+  var INPUT_STORE = "inputs";
+  var RESULT_STORE = "results";
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(INPUT_STORE)) {
+          db.createObjectStore(INPUT_STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(RESULT_STORE)) {
+          db.createObjectStore(RESULT_STORE, { keyPath: "id" });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function withStore(storeName, mode, operation) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, mode);
+      const request = operation(tx.objectStore(storeName));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      tx.oncomplete = () => db.close();
+    });
+  }
+  function getInput(id2) {
+    return withStore(INPUT_STORE, "readonly", (store) => store.get(id2));
+  }
+  function putResult(record) {
+    return withStore(RESULT_STORE, "readwrite", (store) => store.put(record));
+  }
+
+  // lib/offscreen-storage.js
+  function getStorageValue(key) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "STORAGE_GET", key }, (res) => {
+          void chrome.runtime.lastError;
+          resolve(res?.value);
+        });
+      } catch {
+        resolve(void 0);
+      }
+    });
+  }
+  function setStorageValue(key, value) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "STORAGE_SET", key, value }, () => {
+          void chrome.runtime.lastError;
+          resolve();
+        });
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  // lib/batch-queue.js
+  var BATCH_STATE_KEY = "batchState";
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Failed to read input image"));
+      reader.readAsDataURL(blob);
+    });
+  }
+  var BatchQueue = class {
+    /**
+     * @param {object} deps
+     * @param {(imageDataUrl: string, sendProgress: (label: string, pct: number) => void, method: string) => Promise<string>} deps.removeBackground
+     *        The single-image pipeline, injected to keep this module
+     *       free of model-specific logic.
+     */
+    constructor({ removeBackground: removeBackground2 }) {
+      this.removeBackground = removeBackground2;
+      this.running = false;
+      this.cancelRequested = false;
+      this.state = null;
+      chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+        if (msg.type === "BATCH_START") {
+          this.start(msg.items, msg.method).then(() => sendResponse({ success: true })).catch((e) => sendResponse({ success: false, error: e?.message }));
+          return true;
+        }
+        if (msg.type === "BATCH_RETRY") {
+          this.retry(msg.method).then(() => sendResponse({ success: true })).catch((e) => sendResponse({ success: false, error: e?.message }));
+          return true;
+        }
+        if (msg.type === "BATCH_CANCEL") {
+          this.cancelRequested = true;
+          sendResponse({ success: true });
+          return;
+        }
+        if (msg.type === "BATCH_STATUS") {
+          sendResponse({ active: this.running, state: this.state });
+          return;
+        }
+      });
+    }
+    /**
+     * Start a new batch from staged items.
+     * @param {Array<{ id: string, name: string, thumb: string }>} items
+     *        Manifest entries only — blobs are already in IndexedDB.
+     * @param {string} method "matting" | "segmentation"
+     */
+    async start(items, method) {
+      if (this.running)
+        throw new Error("A batch is already running");
+      if (!items || items.length === 0)
+        throw new Error("No images in batch");
+      this.cancelRequested = false;
+      this.state = {
+        id: `batch_${Date.now()}`,
+        method: method || "matting",
+        createdAt: Date.now(),
+        processing: true,
+        current: null,
+        // { id, name, label, pct } of in-flight image
+        items: items.map((it) => ({
+          ...it,
+          status: "pending",
+          // pending | processing | done | error
+          error: null
+        }))
+      };
+      await this.save();
+      this.run().catch((e) => console.error("AlphaDrop: batch run failed:", e));
+    }
+    /**
+     * Resume an interrupted batch: re-queue every item that isn't done.
+     * @param {string} [method] Optional method override.
+     */
+    async retry(method) {
+      if (this.running)
+        throw new Error("A batch is already running");
+      const stored = await getStorageValue(BATCH_STATE_KEY);
+      const state = stored;
+      if (!state)
+        throw new Error("No batch to resume");
+      this.cancelRequested = false;
+      state.method = method || state.method;
+      state.processing = true;
+      state.current = null;
+      for (const item of state.items) {
+        if (item.status !== "done") {
+          item.status = "pending";
+          item.error = null;
+        }
+      }
+      this.state = state;
+      await this.save();
+      this.run().catch((e) => console.error("AlphaDrop: batch run failed:", e));
+    }
+    /** Process all pending items sequentially. */
+    async run() {
+      this.running = true;
+      try {
+        for (const item of this.state.items) {
+          if (this.cancelRequested)
+            break;
+          if (item.status === "done")
+            continue;
+          await this.processItem(item);
+        }
+      } finally {
+        this.running = false;
+        this.state.processing = false;
+        this.state.current = null;
+        await this.save();
+      }
+    }
+    /** Process one image: input (IndexedDB) -> model -> result (IndexedDB). */
+    async processItem(item) {
+      item.status = "processing";
+      item.error = null;
+      this.state.current = { id: item.id, name: item.name, label: "Starting", pct: 0 };
+      await this.save();
+      let lastEmit = 0;
+      const onProgress = (label, pct) => {
+        const now = Date.now();
+        const isFinal = pct >= 100;
+        if (!isFinal && now - lastEmit < 300)
+          return;
+        lastEmit = now;
+        if (this.state?.current?.id === item.id) {
+          this.state.current = { id: item.id, name: item.name, label, pct };
+          this.save().catch(() => {
+          });
+        }
+      };
+      try {
+        const input = await getInput(item.id);
+        if (!input?.blob)
+          throw new Error("Input image not found in storage");
+        const dataUrl = await blobToDataUrl(input.blob);
+        const resultDataUrl = await this.removeBackground(
+          dataUrl,
+          onProgress,
+          this.state.method
+        );
+        const blob = await (await fetch(resultDataUrl)).blob();
+        await putResult({ id: item.id, name: item.name, blob, createdAt: Date.now() });
+        item.status = "done";
+      } catch (e) {
+        console.error(`AlphaDrop: batch item "${item.name}" failed:`, e);
+        item.status = "error";
+        item.error = e?.message || "Processing failed";
+      } finally {
+        this.state.current = null;
+        await this.save();
+      }
+    }
+    /** Persist the manifest (source of truth for any open batch UI). */
+    save() {
+      if (!this.state)
+        return Promise.resolve();
+      return setStorageValue(BATCH_STATE_KEY, this.state);
+    }
+  };
+
   // offscreen.js
   __webpack_exports__env.allowLocalModels = false;
   __webpack_exports__env.useBrowserCache = true;
@@ -49435,17 +49662,14 @@ ${fake_token_around_image}${global_img_token}` + image_token.repeat(image_seq_le
       const method = msg.method || "matting";
       removeBackground(msg.imageData, sendProgress, method).then(async (result) => {
         try {
-          const stored = await chrome.storage.local.get("processingState");
-          const processingState = stored?.processingState;
+          const processingState = await getStorageValue("processingState");
           if (processingState && processingState.status === "processing" && processingState.originalImage) {
             const resultBase64 = result.replace(/^data:image\/png;base64,/, "");
-            await chrome.storage.local.set({
-              processingState: {
-                ...processingState,
-                resultBase64,
-                status: "completed",
-                completedAt: Date.now()
-              }
+            await setStorageValue("processingState", {
+              ...processingState,
+              resultBase64,
+              status: "completed",
+              completedAt: Date.now()
             });
             console.log("AlphaDrop: Result saved to storage for recovery");
           }
@@ -49457,6 +49681,7 @@ ${fake_token_around_image}${global_img_token}` + image_token.repeat(image_seq_le
       return true;
     }
   });
+  new BatchQueue({ removeBackground });
 })();
 /*! Bundled license information:
 
