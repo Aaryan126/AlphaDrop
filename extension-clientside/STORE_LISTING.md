@@ -18,11 +18,6 @@ AlphaDrop removes backgrounds from images using AI. Users can right-click any im
 Required to add the "Remove Background" option to Chrome's right-click context menu when users right-click on images. This is the primary way users interact with the extension to select images for background removal.
 ```
 
-### activeTab Justification
-```
-Required to access the URL of images on the current webpage when the user right-clicks an image and selects "Remove Background". This permission allows the extension to retrieve the image data for processing.
-```
-
 ### storage Justification
 ```
 Required to save user session data locally, including the most recent processed image and processing state. This allows users to close and reopen the extension popup without losing their work. All data is stored locally in the browser.
@@ -258,7 +253,6 @@ Image Processing
 
 Permissions Explained
 - contextMenus: Adds "Remove Background" option to right-click menu
-- activeTab: Accesses the current tab to retrieve image URLs
 - storage: Saves your session locally within your browser
 - offscreen: Runs the AI model in a background document
 - host_permissions: Fetches images from websites you visit

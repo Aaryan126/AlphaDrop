@@ -140,7 +140,6 @@ AlphaDrop is designed with privacy in mind:
 ## Permissions Explained
 
 - `contextMenus` - Add "Remove Background" to right-click menu
-- `activeTab` - Access the current tab to get image URLs
 - `storage` - Save settings and session data locally
 - `offscreen` - Run AI model in background document
 - `host_permissions: <all_urls>` - Fetch images from any website

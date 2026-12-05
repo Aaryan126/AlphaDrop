@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "AlphaDrop - AI Background Remover",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "AI-powered background removal that runs entirely in your browser. Fast, private, and free.",
-  "permissions": ["contextMenus", "activeTab", "storage", "offscreen"],
+  "permissions": ["contextMenus", "storage", "offscreen"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js"

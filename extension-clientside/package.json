@@ -1,6 +1,6 @@
 {
   "name": "alphadrop-clientside",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
   "scripts": {
     "build": "esbuild offscreen.js --bundle --outfile=offscreen.bundle.js --format=iife --platform=browser && esbuild batch/batch.js --bundle --outfile=batch/batch.bundle.js --format=iife --platform=browser",
